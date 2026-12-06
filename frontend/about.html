@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="How the explainable ICU mortality prediction system works: BioBERT clinical NLP, vitals network, ONNX Runtime, attention, SHAP and LIME.">
+    <title>About | ICU Mortality Prediction</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="/frontend/style.css">
+    <link rel="stylesheet" href="/frontend/about.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main">
+    <a class="brand" href="/"><span aria-hidden="true">🩺</span> ICU&nbsp;XAI</a>
+    <ul>
+        <li><a href="/">Predict</a></li>
+        <li><a href="/about" aria-current="page">About</a></li>
+        <li><a href="/docs" target="_blank" rel="noopener">API</a></li>
+        <li><a href="https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+</nav>
+
+<main class="container about" id="main">
+
+    <!-- ============ Hero ============ -->
+    <header class="about-hero">
+        <p class="eyebrow-label">About the project</p>
+        <h1>Explainable ICU mortality prediction</h1>
+        <p class="lead">
+            This system reads a patient's <strong>clinical note</strong> and <strong>10 vital signs and lab values</strong>,
+            estimates the risk of in-hospital death, and shows <strong>why</strong> it reached that estimate:
+            which words in the note mattered, how each measurement moved the risk, and which clinical warning signs are present.
+        </p>
+        <ul class="stat-row" aria-label="Key facts">
+            <li><strong>2</strong><span>kinds of input<br>note + vitals/labs</span></li>
+            <li><strong>BioBERT</strong><span>biomedical language<br>model (110M params)</span></li>
+            <li><strong>4</strong><span>ways of explaining<br>each prediction</span></li>
+            <li><strong>&lt; 1 s</strong><span>per prediction<br>on one CPU core</span></li>
+        </ul>
+        <a class="primary-link" href="/">Try a prediction →</a>
+    </header>
+
+    <aside class="disclaimer" role="note">
+        <strong>Research prototype.</strong> Built for education and research. It is not a medical device, has not been
+        clinically validated, and must not be used to make decisions about real patients.
+    </aside>
+
+    <nav class="toc" aria-label="On this page">
+        <a href="#what">What it does</a>
+        <a href="#how">How it works</a>
+        <a href="#models">Models</a>
+        <a href="#explain">Explanations</a>
+        <a href="#inputs">Inputs</a>
+        <a href="#data">Data &amp; training</a>
+        <a href="#performance">Performance</a>
+        <a href="#limitations">Limitations</a>
+        <a href="#stack">Tech stack</a>
+        <a href="#faq">FAQ</a>
+    </nav>
+
+    <!-- ============ What it does ============ -->
+    <section id="what" class="about-section">
+        <h2>What it does</h2>
+        <div class="two-col">
+            <div>
+                <h3>The problem</h3>
+                <p>
+                    Intensive care teams look after very sick patients and have to notice early who is getting worse.
+                    Useful information is split between free-text <em>notes</em> written by clinicians
+                    ("septic shock, started on norepinephrine…") and structured <em>measurements</em> such as blood
+                    pressure or creatinine. Most simple risk scores only use the numbers.
+                </p>
+            </div>
+            <div>
+                <h3>The approach</h3>
+                <p>
+                    This project combines both: a biomedical language model understands the note, a small neural network
+                    reads the vitals and labs, and a final layer fuses the two into one probability. Every prediction comes
+                    with explanations, because a risk score nobody can question is not useful in medicine.
+                </p>
+            </div>
+        </div>
+        <div class="output-box">
+            <h3>What you get for each patient</h3>
+            <ul class="check-list">
+                <li><strong>Mortality probability</strong> (0–100%) and a <strong>HIGH / LOW risk</strong> label using a 30% threshold</li>
+                <li>A <strong>borderline</strong> warning when the probability is close to the threshold</li>
+                <li><strong>Key terms</strong> from the note that the language model focused on</li>
+                <li>The <strong>vitals and labs</strong> that raised or lowered the risk, with exact amounts</li>
+                <li>Simple <strong>rules</strong> that describe the model's behaviour around this patient</li>
+                <li>Transparent <strong>clinical flags</strong> such as low blood pressure or vasopressors mentioned</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- ============ How it works ============ -->
+    <section id="how" class="about-section">
+        <h2>How it works</h2>
+        <p class="section-intro">From the moment you click <em>Generate Risk Assessment</em> to the result on screen:</p>
+
+        <ol class="pipeline">
+            <li class="step">
+                <span class="step-num">1</span>
+                <h3>Check the input</h3>
+                <p>Each value is checked against a physiologically possible range (e.g. SpO2 0–100%), then clipped to the clinical range used in training.</p>
+            </li>
+            <li class="step">
+                <span class="step-num">2</span>
+                <h3>Read the note</h3>
+                <p>The note is split into word pieces (up to 256) and passed through <strong>BioBERT</strong>, which returns a 768-number summary of its meaning plus attention weights.</p>
+            </li>
+            <li class="step">
+                <span class="step-num">3</span>
+                <h3>Read the vitals</h3>
+                <p>The 10 values are standardised and passed through a small network (10 → 64 → 32) that learns patterns in the measurements.</p>
+            </li>
+            <li class="step">
+                <span class="step-num">4</span>
+                <h3>Fuse and predict</h3>
+                <p>Both summaries are joined (768 + 32) and a classifier (→ 128 → 1) turns them into a single <strong>mortality probability</strong>.</p>
+            </li>
+            <li class="step">
+                <span class="step-num">5</span>
+                <h3>Explain</h3>
+                <p>The note's summary is reused while the vitals are varied ~53,000 times to compute <strong>exact SHAP</strong> values and <strong>LIME</strong> rules in milliseconds.</p>
+            </li>
+        </ol>
+
+        <figure class="arch" aria-labelledby="arch-caption">
+            <div class="arch-row">
+                <div class="arch-input">📝 Clinical note</div>
+                <div class="arch-arrow" aria-hidden="true">→</div>
+                <div class="arch-block text">BioBERT encoder<small>12 layers · 768-d</small></div>
+                <div class="arch-arrow" aria-hidden="true">→</div>
+                <div class="arch-vec">768</div>
+            </div>
+            <div class="arch-row">
+                <div class="arch-input">📈 10 vitals &amp; labs</div>
+                <div class="arch-arrow" aria-hidden="true">→</div>
+                <div class="arch-block vitals">Vitals network<small>10 → 64 → 32</small></div>
+                <div class="arch-arrow" aria-hidden="true">→</div>
+                <div class="arch-vec">32</div>
+            </div>
+            <div class="arch-merge">
+                <div class="arch-arrow down" aria-hidden="true">↓</div>
+                <div class="arch-block fusion">Fusion classifier<small>800 → 128 → 1 · sigmoid</small></div>
+                <div class="arch-arrow down" aria-hidden="true">↓</div>
+                <div class="arch-output">Mortality probability → attention · SHAP · LIME · clinical flags</div>
+            </div>
+            <figcaption id="arch-caption">The hybrid model: two branches, one prediction.</figcaption>
+        </figure>
+    </section>
+
+    <!-- ============ Models ============ -->
+    <section id="models" class="about-section">
+        <h2>Models used</h2>
+        <div class="card-grid">
+            <article class="info-card">
+                <span class="card-tag text">Text</span>
+                <h3>BioBERT</h3>
+                <p>
+                    <code>dmis-lab/biobert-base-cased-v1.1</code>: a BERT-base language model (12 layers, 768 hidden units,
+                    12 attention heads, ~110M parameters) pre-trained on PubMed abstracts and PMC full-text articles, so it
+                    already understands medical vocabulary. It was fine-tuned on ICU clinical notes for this task.
+                </p>
+            </article>
+            <article class="info-card">
+                <span class="card-tag vitals">Structured</span>
+                <h3>Vitals &amp; labs network</h3>
+                <p>
+                    A two-layer multilayer perceptron (10 → 64 → 32, ReLU) that turns the standardised measurements into
+                    32 learned features. Values are clipped to clinical ranges and scaled with the mean and standard
+                    deviation of the training data.
+                </p>
+            </article>
+            <article class="info-card">
+                <span class="card-tag fusion">Fusion</span>
+                <h3>Fusion classifier</h3>
+                <p>
+                    Concatenates the 768 text features and 32 vitals features, then a hidden layer (128 units, ReLU,
+                    dropout 0.3) and a sigmoid output give the probability. Trained end-to-end with binary cross-entropy.
+                </p>
+            </article>
+            <article class="info-card">
+                <span class="card-tag serve">Serving</span>
+                <h3>ONNX Runtime (mixed int8)</h3>
+                <p>
+                    The trained PyTorch model is exported to ONNX. Most layers are quantized to 8-bit integers, while the 12
+                    most sensitive layers stay in full precision. The encoder shrinks from 431 MB to
+                    <span data-live="encoder_mb">194</span>&nbsp;MB and the whole server runs in about 340 MB of RAM, without PyTorch.
+                </p>
+            </article>
+        </div>
+        <p class="live-model" id="liveModel" hidden></p>
+    </section>
+
+    <!-- ============ Explanations ============ -->
+    <section id="explain" class="about-section">
+        <h2>How each prediction is explained</h2>
+        <div class="card-grid">
+            <article class="info-card">
+                <h3>🔤 Attention key terms</h3>
+                <p><strong>Shows:</strong> which words BioBERT's final layer focused on when summarising the note.</p>
+                <p class="caveat"><strong>Keep in mind:</strong> attention is a hint about focus, not proof that a word caused the prediction.</p>
+            </article>
+            <article class="info-card">
+                <h3>📊 SHAP (exact)</h3>
+                <p><strong>Shows:</strong> how many percentage points each vital or lab added to or removed from the risk, compared with an average reference patient. With 10 features, all 1,024 combinations are evaluated, so the values are exact and add up to the prediction.</p>
+                <p class="caveat"><strong>Keep in mind:</strong> the note is held fixed; SHAP explains the measurements only.</p>
+            </article>
+            <article class="info-card">
+                <h3>📏 LIME</h3>
+                <p><strong>Shows:</strong> simple rules (e.g. "Creatinine &gt; 1.34") learned by fitting a small linear model to 2,000 variations of this patient.</p>
+                <p class="caveat"><strong>Keep in mind:</strong> it is a local approximation; the R² value shows how well the rules fit.</p>
+            </article>
+            <article class="info-card">
+                <h3>🚩 Clinical flags</h3>
+                <p><strong>Shows:</strong> transparent checks with standard thresholds (mean BP &lt; 65 mmHg, SpO2 &lt; 92%, creatinine &gt; 1.5 mg/dL…) and high-risk terms in the note, with negation handling ("no sepsis" is not flagged).</p>
+                <p class="caveat"><strong>Keep in mind:</strong> these are rules, not model output, and are shown separately on purpose.</p>
+            </article>
+        </div>
+    </section>
+
+    <!-- ============ Inputs ============ -->
+    <section id="inputs" class="about-section">
+        <h2>Inputs</h2>
+        <p class="section-intro">One free-text clinical note (optional, up to 20,000 characters) and these 10 values:</p>
+        <div class="table-wrap">
+            <table class="input-table">
+                <thead>
+                    <tr><th scope="col">Feature</th><th scope="col">Unit</th><th scope="col">Accepted range</th><th scope="col">Why it matters</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Age</td><td>years</td><td>0–120</td><td>Risk rises with age</td></tr>
+                    <tr><td>Gender</td><td>male / female</td><td>–</td><td>Demographic context</td></tr>
+                    <tr><td>Heart rate</td><td>bpm</td><td>0–300</td><td>Fast or slow rhythms signal stress</td></tr>
+                    <tr><td>Systolic BP</td><td>mmHg</td><td>0–300</td><td>Low pressure suggests shock</td></tr>
+                    <tr><td>Diastolic BP</td><td>mmHg</td><td>0–250</td><td>Part of perfusion pressure</td></tr>
+                    <tr><td>Mean BP</td><td>mmHg</td><td>0–300</td><td>Below 65 means organs may be under-perfused</td></tr>
+                    <tr><td>SpO2</td><td>%</td><td>0–100</td><td>Blood oxygen saturation</td></tr>
+                    <tr><td>Creatinine</td><td>mg/dL</td><td>0–30</td><td>Kidney function</td></tr>
+                    <tr><td>Glucose</td><td>mg/dL</td><td>0–2000</td><td>Very high or low levels are dangerous</td></tr>
+                    <tr><td>Hemoglobin</td><td>g/dL</td><td>0–25</td><td>Anaemia / bleeding</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ============ Data & training ============ -->
+    <section id="data" class="about-section">
+        <h2>Data &amp; training</h2>
+        <div class="two-col">
+            <div>
+                <h3>Training data</h3>
+                <p>
+                    The model was trained on <strong>MIMIC</strong>, a large de-identified database of ICU stays from the
+                    Beth Israel Deaconess Medical Center in Boston, available to credentialed researchers through
+                    PhysioNet. The prediction target is <strong>in-hospital mortality</strong>.
+                </p>
+                <p>
+                    No MIMIC records are included in this website or its code. The reference patients used by SHAP and
+                    LIME are a <strong>synthetic</strong> cohort generated from population-level ranges.
+                </p>
+            </div>
+            <div>
+                <h3>Training pipeline</h3>
+                <ul class="check-list compact">
+                    <li>Impossible values and charting error codes treated as missing</li>
+                    <li>Values clipped to plausible clinical ranges</li>
+                    <li>Stratified train / validation / test split</li>
+                    <li>Scaler fitted on the training split only</li>
+                    <li>Class-weighted loss for the rare outcome</li>
+                    <li>Threshold chosen on validation, metrics reported on test</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ Performance ============ -->
+    <section id="performance" class="about-section">
+        <h2>Performance</h2>
+        <div class="metric-row">
+            <div class="metric"><strong>≈ 0.87</strong><span>AUROC</span></div>
+            <div class="metric"><strong>≈ 0.80</strong><span>Accuracy</span></div>
+            <div class="metric"><strong>≈ 0.47</strong><span>F1 score</span></div>
+        </div>
+        <p class="note">
+            Reported from the original training run. Mortality is uncommon (roughly 10–15% of ICU stays), so AUROC and
+            F1 say more than accuracy. These numbers have not been independently reproduced.
+        </p>
+
+        <h3>Accuracy of the compressed model</h3>
+        <p>Checked automatically on 120 synthetic notes every time the model is exported:</p>
+        <div class="table-wrap">
+            <table class="input-table">
+                <thead><tr><th scope="col">Encoder</th><th scope="col">Size</th><th scope="col">Avg. change</th><th scope="col">Max change</th><th scope="col">Peak RAM</th></tr></thead>
+                <tbody>
+                    <tr><td>Full precision (float32)</td><td>431 MB</td><td>–</td><td>–</td><td>642 MB</td></tr>
+                    <tr><td>Plain int8</td><td>109 MB</td><td>2.1 pp</td><td>17.7 pp</td><td>197 MB</td></tr>
+                    <tr class="highlight"><td>Mixed int8 (used)</td><td>194 MB</td><td><span data-live="mean_pp">0.9</span> pp</td><td><span data-live="max_pp">5.5</span> pp</td><td>306 MB</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="note">pp = percentage points of predicted probability, compared with full precision.</p>
+    </section>
+
+    <!-- ============ Limitations ============ -->
+    <section id="limitations" class="about-section">
+        <h2>Limitations</h2>
+        <ul class="warn-list">
+            <li><strong>Not clinically validated.</strong> It has never been tested prospectively or on patients outside the training hospital.</li>
+            <li><strong>Vitals have little effect in the current model.</strong> The published model was trained with a scaler fitted on uncleaned data, which squashes heart rate, blood pressure and SpO2. Retraining with the included pipeline fixes this.</li>
+            <li><strong>Attention is not causation.</strong> Highlighted words show focus, not proof.</li>
+            <li><strong>Explanations cover one part at a time.</strong> SHAP and LIME explain the vitals with the note fixed.</li>
+            <li><strong>Compression changes results slightly.</strong> On average by under 1 percentage point; borderline results are flagged.</li>
+            <li><strong>Single hospital system, one country.</strong> Performance elsewhere is unknown and could be biased.</li>
+        </ul>
+    </section>
+
+    <!-- ============ Tech stack ============ -->
+    <section id="stack" class="about-section">
+        <h2>Tech stack</h2>
+        <div class="stack-groups">
+            <div><h3>Serving</h3><p class="chips"><span>FastAPI</span><span>ONNX Runtime</span><span>tokenizers</span><span>NumPy</span></p></div>
+            <div><h3>Training &amp; export</h3><p class="chips"><span>PyTorch</span><span>Transformers</span><span>ONNX</span><span>scikit-learn</span><span>pandas</span></p></div>
+            <div><h3>Frontend</h3><p class="chips"><span>HTML</span><span>CSS</span><span>JavaScript</span></p></div>
+            <div><h3>Operations</h3><p class="chips"><span>Docker</span><span>GitHub Actions</span><span>Render</span></p></div>
+        </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section id="faq" class="about-section">
+        <h2>Frequently asked questions</h2>
+        <details>
+            <summary>Can I use this for real patients?</summary>
+            <p>No. It is a research and education project, not a medical device, and it has not been clinically validated.</p>
+        </details>
+        <details>
+            <summary>Is the data I type stored anywhere?</summary>
+            <p>No. Inputs are processed in memory to produce the prediction and are not saved or logged. Please still use made-up examples rather than real patient information.</p>
+        </details>
+        <details>
+            <summary>Why does the first prediction sometimes take a minute?</summary>
+            <p>The demo runs on a free hosting plan that sleeps after 15 minutes without visitors. The first request wakes it up and loads the model; after that predictions take a few seconds.</p>
+        </details>
+        <details>
+            <summary>What does "borderline" mean?</summary>
+            <p>The probability is within 5 percentage points of the 30% threshold. Small changes in the inputs could flip the HIGH/LOW label, so the result deserves extra caution.</p>
+        </details>
+        <details>
+            <summary>Why do heart rate and blood pressure barely change the result?</summary>
+            <p>The current model was trained with a scaler fitted on uncleaned data containing extreme error values, which makes these vitals look almost identical for every patient. The repository includes a training pipeline that removes those errors; retraining fixes it.</p>
+        </details>
+        <details>
+            <summary>Can I call it from my own code?</summary>
+            <p>Yes. Send a POST request to <code>/predict</code> with a note and the 10 values. The interactive <a href="/docs" target="_blank" rel="noopener">API documentation</a> lets you try it in the browser.</p>
+        </details>
+    </section>
+
+    <section class="about-cta">
+        <h2>See it in action</h2>
+        <p>Load the example critical patient and look at how the explanations fit together.</p>
+        <a class="primary-link big" href="/">Open the predictor →</a>
+        <p class="author">Built by <a href="https://github.com/kalavalashivaharikowshik" target="_blank" rel="noopener">kalavalashivaharikowshik</a> · <a href="https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai" target="_blank" rel="noopener">Source code</a></p>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <p>
+        <a href="/">Predict</a><span aria-hidden="true">·</span>
+        <a href="/about">About</a><span aria-hidden="true">·</span>
+        <a href="/docs" target="_blank" rel="noopener">API docs</a><span aria-hidden="true">·</span>
+        <a href="https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai" target="_blank" rel="noopener">Source on GitHub</a>
+    </p>
+    <p class="footer-note">Research prototype by kalavalashivaharikowshik · Not for clinical use</p>
+</footer>
+
+<script src="/frontend/about.js" defer></script>
+</body>
+</html>
