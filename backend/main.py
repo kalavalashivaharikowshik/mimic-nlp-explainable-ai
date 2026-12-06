@@ -127,6 +127,11 @@ def serve_frontend():
     return FileResponse(config.FRONTEND_DIR / "index.html")
 
 
+@app.get("/about", include_in_schema=False)
+def serve_about():
+    return FileResponse(config.FRONTEND_DIR / "about.html")
+
+
 # -----------------------------
 # API
 # -----------------------------
@@ -147,9 +152,34 @@ def metadata():
             for f in config.FEATURES
         ],
         "threshold": config.THRESHOLD,
+        "borderline_margin": config.BORDERLINE_MARGIN,
         "max_text_chars": config.MAX_TEXT_CHARS,
         "disclaimer": config.DISCLAIMER,
+        "model": _model_info(),
     }
+
+
+def _model_info() -> dict:
+    """Facts about the loaded model, taken from its export manifest."""
+    state: ModelState = app.state.model
+    info: dict = {"status": state.status, "version": __version__}
+    predictor = state.predictor
+    manifest = getattr(getattr(predictor, "artifacts", None), "manifest", None)
+    if isinstance(manifest, dict):
+        from .artifacts import encoder_file
+
+        encoder = encoder_file(manifest)
+        info.update(
+            {
+                "text_model": manifest.get("text_model"),
+                "encoder": encoder,
+                "encoder_mb": round(manifest["files"].get(encoder, {}).get("bytes", 0) / 1e6, 1),
+                "max_length": manifest.get("max_length"),
+                "exported": manifest.get("created"),
+                "quantization": manifest.get("quantization"),
+            }
+        )
+    return info
 
 
 @app.post("/predict", response_model=PredictionResponse, tags=["prediction"])

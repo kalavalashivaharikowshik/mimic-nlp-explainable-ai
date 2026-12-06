@@ -107,6 +107,30 @@ def test_frontend_served(client):
     assert page.headers["x-content-type-options"] == "nosniff"
 
 
+def test_about_page_served(client):
+    page = client.get("/about")
+    assert page.status_code == 200
+    for text in ("How it works", "Models used", "BioBERT", "SHAP", "LIME", "Limitations"):
+        assert text in page.text, text
+    assert client.get("/frontend/about.css").status_code == 200
+    assert client.get("/frontend/about.js").status_code == 200
+
+
+def test_navigation_links_on_both_pages(client):
+    for path in ("/", "/about"):
+        html = client.get(path).text
+        assert 'href="/about"' in html and 'href="/"' in html and 'href="/docs"' in html
+        assert 'aria-current="page"' in html
+
+
+def test_metadata_includes_model_info(client, onnx_bundle):
+    model = client.get("/api/metadata").json()["model"]
+    assert model["status"] == "ready"
+    assert model["encoder"] == onnx_bundle[0].manifest["default_encoder"]
+    assert model["max_length"] == onnx_bundle[0].manifest["max_length"]
+    assert model["encoder_mb"] >= 0
+
+
 def test_no_wildcard_cors_by_default(client):
     res = client.get("/health", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in res.headers
