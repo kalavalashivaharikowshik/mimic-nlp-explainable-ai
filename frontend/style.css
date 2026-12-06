@@ -520,21 +520,82 @@ mark { background: #dbeafe; color: var(--text-main); padding: 0 2px; border-radi
 
 .footnote { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 8px; }
 
-/* 9. Footer */
-footer {
-    margin-top: 36px;
+/* 9. Site navigation and footer (shared by all pages) */
+.skip-link {
+    position: absolute;
+    left: 12px;
+    top: -48px;
+    z-index: 100;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--brand-primary);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+}
+.skip-link:focus { top: 12px; }
+
+.site-nav {
+    position: sticky;
+    top: 12px;
+    z-index: 50;
+    max-width: 960px;
+    margin: -24px auto 28px;
     display: flex;
-    justify-content: center;
-    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 14px 10px 20px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(14px) saturate(180%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.18);
+}
+.brand {
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.3px;
+    color: var(--text-main);
+    text-decoration: none;
+    white-space: nowrap;
+}
+.site-nav ul { display: flex; list-style: none; gap: 4px; }
+.site-nav ul a {
+    display: block;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: background 0.2s, color 0.2s;
+}
+.site-nav ul a:hover { background: #f1f5f9; color: var(--text-main); }
+.site-nav ul a[aria-current="page"] { background: var(--text-main); color: #fff; }
+
+.subtitle-link { margin-top: 8px; font-size: 14px; }
+.subtitle-link a { color: var(--brand-primary); font-weight: 600; text-decoration: none; }
+.subtitle-link a:hover { text-decoration: underline; }
+
+.site-footer {
+    max-width: 960px;
+    margin: 28px auto 0;
+    text-align: center;
     font-size: 14px;
     color: var(--text-muted);
 }
-footer a { color: var(--brand-primary); text-decoration: none; font-weight: 600; }
-footer a:hover { text-decoration: underline; }
+.site-footer p { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.site-footer a { color: var(--brand-primary); text-decoration: none; font-weight: 600; }
+.site-footer a:hover { text-decoration: underline; }
+.footer-note { margin-top: 8px; font-size: 12px; }
 
 /* 10. Responsive */
 @media (max-width: 720px) {
     body { padding: 16px 10px; }
+    .site-nav { top: 8px; margin: 0 auto 16px; padding: 8px 8px 8px 14px; }
+    .site-nav ul a { padding: 7px 10px; font-size: 13px; }
     .container { padding: 24px 18px; border-radius: 24px; }
     .features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .input-group { padding: 12px 14px; }
@@ -549,8 +610,10 @@ footer a:hover { text-decoration: underline; }
     .chart-track { grid-column: 1; }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 420px) {
     .features { grid-template-columns: 1fr; }
+    .brand { display: none; }
+    .site-nav { justify-content: center; }
 }
 
 /* 11. Motion preferences */

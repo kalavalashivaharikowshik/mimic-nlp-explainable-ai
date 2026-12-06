@@ -13,10 +13,23 @@
 </head>
 <body>
 
-<main class="container">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main">
+    <a class="brand" href="/"><span aria-hidden="true">🩺</span> ICU&nbsp;XAI</a>
+    <ul>
+        <li><a href="/" aria-current="page">Predict</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/docs" target="_blank" rel="noopener">API</a></li>
+        <li><a href="https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+</nav>
+
+<main class="container" id="main">
     <header>
         <h1>ICU Mortality Prediction</h1>
         <p class="subtitle">Clinical NLP (BioBERT) + vitals &amp; labs, with attention, SHAP and LIME explanations</p>
+        <p class="subtitle-link"><a href="/about">How does it work? Read about the models and methods →</a></p>
         <p id="modelStatus" class="status-pill status-loading" role="status" aria-live="polite">
             <span class="dot" aria-hidden="true"></span><span class="status-text">Checking model…</span>
         </p>
@@ -101,12 +114,17 @@
 
     <section id="result" aria-live="polite" aria-busy="false"></section>
 
-    <footer>
-        <a href="/docs" target="_blank" rel="noopener">API docs</a>
-        <span aria-hidden="true">·</span>
-        <a href="https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai" target="_blank" rel="noopener">Source on GitHub</a>
-    </footer>
 </main>
+
+<footer class="site-footer">
+    <p>
+        <a href="/">Predict</a><span aria-hidden="true">·</span>
+        <a href="/about">About</a><span aria-hidden="true">·</span>
+        <a href="/docs" target="_blank" rel="noopener">API docs</a><span aria-hidden="true">·</span>
+        <a href="https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai" target="_blank" rel="noopener">Source on GitHub</a>
+    </p>
+    <p class="footer-note">Research prototype by kalavalashivaharikowshik · Not for clinical use</p>
+</footer>
 
 <script src="/frontend/script.js" defer></script>
 </body>
