@@ -21,6 +21,7 @@ peak) and can be hosted for free.
 **👉 [icu-mortality-xai.onrender.com](https://icu-mortality-xai.onrender.com)**
 
 Click **Critical patient** or **Stable patient**, then **Generate Risk Assessment**.
+To learn how it works, read the [About page](https://icu-mortality-xai.onrender.com/about).
 Interactive API docs: [/docs](https://icu-mortality-xai.onrender.com/docs).
 
 > Hosted on Render's free plan: the site sleeps after 15 minutes without visitors, so the
@@ -34,7 +35,7 @@ Interactive API docs: [/docs](https://icu-mortality-xai.onrender.com/docs).
 - **Lightweight inference**: ONNX Runtime + `tokenizers` + numpy, with no PyTorch on the server. The mixed-precision int8 encoder is 2.2× smaller (194 MB). Its accuracy is measured on every export (mean probability change 0.009), and predictions close to the threshold are flagged as borderline
 - **Exact, fast explanations**: SHAP computed exactly from all 1,024 feature coalitions (identical to `shap.KernelExplainer`, 60× faster) and LIME, both in pure numpy, reusing one cached note embedding
 - **Clinician-readable output**: SHAP and LIME in real units (mmHg, mg/dL), key terms highlighted in the note, transparent rule-based clinical flags with negation handling
-- **Web app**: responsive, accessible UI with example patients, inline validation, live model status, charts drawn in the browser
+- **Web app**: responsive, accessible UI with example patients, inline validation, live model status, charts drawn in the browser, and an [About page](https://icu-mortality-xai.onrender.com/about) explaining the models and methods in plain language
 - **Production-ready API**: FastAPI with typed schemas, docs at `/docs`, proper 422/503 errors, health endpoint, security headers
 - **Tested**: 62 automated tests, including ONNX-vs-PyTorch parity; CI on every push, with a Docker test at a 512 MB memory limit
 - **Free deployment**: one-click Render blueprint; the model is published as a GitHub release by a workflow
@@ -43,9 +44,9 @@ Interactive API docs: [/docs](https://icu-mortality-xai.onrender.com/docs).
 
 ## 📸 Screenshots
 
-| Input | Result |
-|---|---|
-| ![Input form](images/ui_input.png) | ![Prediction result](images/ui_result.png) |
+| Input | Result | About page |
+|---|---|---|
+| ![Input form](images/ui_input.png) | ![Prediction result](images/ui_result.png) | ![About page](images/ui_about.png) |
 
 <sub>Real output of the published model (mixed-precision ONNX) for the built-in "Critical patient" example (synthetic data).</sub>
 
@@ -147,9 +148,10 @@ Interactive documentation: **`/docs`** (Swagger UI) and `/redoc`.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/` | Web interface |
+| `GET` | `/about` | About page: what the project is, how it works, models, limitations |
 | `POST` | `/predict` | Prediction + explanations |
 | `GET` | `/health` | `{"status": "ok", "model": "loading" \| "ready" \| "error"}` |
-| `GET` | `/api/metadata` | Feature names, units, valid ranges, threshold |
+| `GET` | `/api/metadata` | Feature names, units, valid ranges, threshold, loaded model info |
 
 ```bash
 # live demo (or http://127.0.0.1:8000 when running locally)
@@ -319,7 +321,7 @@ mimic-nlp-explainable-ai/
 │   ├── schemas.py, utils.py, config.py
 │   ├── model.py           # PyTorch HybridModel (training / export only)
 │   └── scaler/scaler.json
-├── frontend/              # index.html, style.css, script.js
+├── frontend/              # index.html (predictor), about.html, styles and scripts
 ├── tools/export_onnx.py   # PyTorch → ONNX (+ int8) with parity check
 ├── training/              # preprocess.py, train.py
 ├── tests/                 # pytest suite
