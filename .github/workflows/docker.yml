@@ -44,26 +44,36 @@ jobs:
 
   real-model-512mb:
     # Proves the production image with the REAL model fits the 512 MB free tier.
-    # Skipped until the "Export ONNX model" workflow has published model-v1.
+    # The model lives in a private repository: skipped unless the repository
+    # secret MODEL_GITHUB_TOKEN (read-only access to it) is configured.
     runs-on: ubuntu-latest
+    env:
+      MODEL_GITHUB_TOKEN: ${{ secrets.MODEL_GITHUB_TOKEN }}
+      MODEL_GITHUB_REPO: kalavalashivaharikowshik/mimic-nlp-model
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check that the model release exists
+      - name: Check access to the private model release
         id: release
         run: |
-          url="https://github.com/${{ github.repository }}/releases/download/model-v1/manifest.json"
-          if curl -fsSL -o /dev/null "$url"; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; echo "::notice::model-v1 release not found - run the 'Export ONNX model' workflow first."; fi
+          if [ -n "$MODEL_GITHUB_TOKEN" ] && curl -fsS -o /dev/null -H "Authorization: Bearer $MODEL_GITHUB_TOKEN" \
+               "https://api.github.com/repos/$MODEL_GITHUB_REPO/releases/tags/model-v1"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipped: add the MODEL_GITHUB_TOKEN secret to test with the private model."
+          fi
 
-      - name: Build image with the model baked in
+      - name: Build image
         if: steps.release.outputs.exists == 'true'
-        run: docker build -t mimic-nlp:real .
+        run: docker build --build-arg PRELOAD_MODEL=0 -t mimic-nlp:real .
 
       - name: Run with a 512 MB memory limit and predict
         if: steps.release.outputs.exists == 'true'
         run: |
-          docker run -d --name real -p 8000:8000 --memory=512m --cpus=0.5 mimic-nlp:real
-          for i in $(seq 1 90); do
+          docker run -d --name real -p 8000:8000 --memory=512m --cpus=0.5 \
+            -e MODEL_GITHUB_TOKEN -e MODEL_GITHUB_REPO mimic-nlp:real
+          for i in $(seq 1 120); do
             curl -fsS http://127.0.0.1:8000/health | grep -q '"ready"' && break
             sleep 2
           done

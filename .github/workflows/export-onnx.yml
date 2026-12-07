@@ -1,9 +1,11 @@
 name: Export ONNX model
 
-# Converts the trained PyTorch weights (MODEL_URL, Google Drive by default) into
-# ONNX Runtime artefacts and publishes them as a GitHub release. The web server
-# downloads them from:
-#   https://github.com/<owner>/<repo>/releases/download/<tag>/<file>
+# Converts trained PyTorch weights into ONNX Runtime artefacts and publishes them
+# as a release of the PRIVATE model repository (MIMIC-trained weights must not
+# be public). The web server downloads them with MODEL_GITHUB_TOKEN.
+#
+# Needs the repository secret MODEL_RELEASE_TOKEN: a fine-grained token with
+# read AND write "Contents" access to the private model repository.
 #
 # Run it from the Actions tab: "Export ONNX model" -> "Run workflow".
 
@@ -15,11 +17,15 @@ on:
         default: model-v1
         required: true
       model_url:
-        description: URL of hybrid_model.pth (leave empty for the default Google Drive link)
-        required: false
+        description: Download URL of hybrid_model.pth (keep the link private and temporary)
+        required: true
+      model_repo:
+        description: Private repository that hosts the model releases
+        default: kalavalashivaharikowshik/mimic-nlp-model
+        required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   export:
@@ -41,7 +47,7 @@ jobs:
         env:
           MODEL_URL: ${{ inputs.model_url }}
         run: |
-          if [ -z "$MODEL_URL" ]; then unset MODEL_URL; fi
+          echo "::add-mask::$MODEL_URL"
           python -m tools.export_onnx --download --out dist/onnx
           ls -la dist/onnx
           cat dist/onnx/manifest.json
@@ -63,11 +69,16 @@ jobs:
               print(r["prediction"], round(r["probability"], 4), r["explanation"]["important_words"][:5])
           PY
 
-      - name: Publish GitHub release
+      - name: Publish to the private model repository
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MODEL_RELEASE_TOKEN }}
+          GH_REPO: ${{ inputs.model_repo }}
           TAG: ${{ inputs.tag }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Add the MODEL_RELEASE_TOKEN repository secret (write access to $GH_REPO)."
+            exit 1
+          fi
           python - <<'PY' > notes.md
           import json
           m = json.load(open("dist/onnx/manifest.json"))
