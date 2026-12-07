@@ -25,9 +25,10 @@ RUN mkdir -p /app/backend/models && chown -R appuser:appuser /app
 
 USER appuser
 
-# Bake the ONNX model (~195 MB, from the GitHub release) into the image, so
-# free hosts with an ephemeral disk don't re-download it on every restart.
-# If the release doesn't exist yet, the app downloads it at startup instead.
+# Optionally bake the ONNX model into the image (only possible when it is
+# downloadable at build time, e.g. MODEL_BASE_URL). The default private model
+# is downloaded at startup with the MODEL_GITHUB_TOKEN runtime secret instead,
+# so the token is never stored in an image layer.
 ARG PRELOAD_MODEL=1
 RUN if [ "$PRELOAD_MODEL" = "1" ]; then \
       python -c "from backend.artifacts import ensure_artifacts; ensure_artifacts()" \

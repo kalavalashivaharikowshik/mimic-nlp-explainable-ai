@@ -41,12 +41,9 @@ TEXT_MODEL_NAME = os.getenv("TEXT_MODEL_NAME", "dmis-lab/biobert-base-cased-v1.1
 # ONNX Runtime artefacts used by the web server (see tools/export_onnx.py).
 ONNX_DIR = Path(os.getenv("ONNX_DIR", BACKEND_DIR / "models" / "onnx"))
 
-# Where to download them from when ONNX_DIR is empty: a GitHub release created
-# by the "Export ONNX model" workflow. Set to "" to disable downloads.
-MODEL_BASE_URL = os.getenv(
-    "MODEL_BASE_URL",
-    "https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai/releases/download/model-v1",
-)
+# Optional public download location (a folder URL containing the files).
+# Empty by default: the MIMIC-trained model is private (see below).
+MODEL_BASE_URL = os.getenv("MODEL_BASE_URL", "")
 
 # Private model (recommended for MIMIC-trained weights): when MODEL_GITHUB_TOKEN
 # is set, the files are downloaded from a release of a PRIVATE GitHub repository

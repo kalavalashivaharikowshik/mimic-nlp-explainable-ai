@@ -103,9 +103,19 @@ pip install -r backend/requirements.txt     # lean: no PyTorch
 uvicorn backend.main:app --reload
 ```
 
-Open **http://127.0.0.1:8000**. On first start the ONNX model (~195 MB) is downloaded
-from the [`model-v1` release](https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai/releases/tag/model-v1)
-and verified against its SHA-256 checksums. The status pill turns green once it is ready.
+Open **http://127.0.0.1:8000**.
+
+**Model files:** the trained model was fine-tuned on MIMIC clinical notes, so it is kept in a
+**private** repository and is not publicly downloadable (see [Data use](#-data-use--privacy)).
+To run the server you need either:
+
+- access to the private model: set `MODEL_GITHUB_TOKEN` to a read-only token, and the
+  ~195 MB model is downloaded on first start and verified against its SHA-256 checksums; or
+- your own model: train and export it (see **Training and export** below) and put
+  the files in `backend/models/onnx/`.
+
+The status pill turns green once the model is ready. You can try the hosted
+[live demo](https://icu-mortality-xai.onrender.com) without any setup.
 
 > Run the command from the project root. The UI is served by the backend, so don't
 > open `frontend/index.html` directly from disk.
@@ -122,19 +132,23 @@ docker run -p 8000:8000 mimic-nlp
 ## ☁️ Deployment (Render, free)
 
 The live demo runs on Render's free plan (512 MB RAM, no credit card) from
-[`render.yaml`](render.yaml). Every push to `main` redeploys it automatically, and the
-model is served from the [`model-v1` release](https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai/releases/tag/model-v1).
+[`render.yaml`](render.yaml). Every push to `main` redeploys it automatically. At startup the
+server downloads the model from a release of a **private** repository using the
+`MODEL_GITHUB_TOKEN` secret, which is set in the Render dashboard and never stored in the
+code or the Docker image.
 
 **To deploy your own copy:**
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai)
 
-1. **Publish the model once.** On GitHub go to **Actions → Export ONNX model → Run workflow**.
-   This downloads the trained weights, converts them to ONNX on GitHub's servers, checks them
-   against PyTorch, and publishes the release `model-v1`. It takes about 10 minutes.
+1. **Publish your model privately.** Create a private repository for the model and add a
+   `MODEL_RELEASE_TOKEN` secret (write access to it) to this repository. Then go to
+   **Actions → Export ONNX model → Run workflow** and give it a link to your `hybrid_model.pth`.
+   It converts the weights to ONNX on GitHub's servers, checks them against PyTorch, and
+   publishes the release `model-v1` in the private repository (about 10 minutes).
 2. **Deploy.** Click **Deploy to Render** above, or in the [Render dashboard](https://dashboard.render.com)
-   choose **New → Blueprint** and select this repository. Render reads [`render.yaml`](render.yaml),
-   builds the Docker image with the model baked in, and gives you a public URL.
+   choose **New → Blueprint** and select this repository. When asked, set `MODEL_GITHUB_TOKEN`
+   to a fine-grained token with read-only **Contents** access to the private model repository.
 3. That's it. Every push to `main` redeploys automatically.
 
 The same image runs on any Docker host (Koyeb, Railway, Fly.io, a VM) with ≥ 512 MB RAM.
@@ -201,7 +215,10 @@ All settings are optional environment variables (see [`.env.example`](.env.examp
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `MODEL_BASE_URL` | `model-v1` release URL | Where to download the ONNX model from |
+| `MODEL_GITHUB_TOKEN` | – | Read-only token for the private model repository (keep secret) |
+| `MODEL_GITHUB_REPO` | `kalavalashivaharikowshik/mimic-nlp-model` | Private repository holding the model release |
+| `MODEL_RELEASE_TAG` | `model-v1` | Release that holds the model files |
+| `MODEL_BASE_URL` | – | Optional public folder URL to download the model from instead |
 | `ONNX_DIR` | `backend/models/onnx` | Local model folder |
 | `ONNX_ENCODER` | manifest default (mixed int8) | `encoder.onnx` for float32 (needs ~700 MB RAM) |
 | `ORT_THREADS` | `0` (auto) | ONNX Runtime CPU threads |
@@ -290,7 +307,10 @@ activation outliers, so the export keeps those 12 layers in float32:
   No MIMIC records are included in this repository.
 - MIMIC data and models trained on it are subject to the
   [PhysioNet Credentialed Health Data Use Agreement](https://physionet.org/content/mimiciv/view-dua/).
-  Don't commit MIMIC data, and check the DUA before sharing trained weights publicly.
+  The DUA forbids sharing access to the data, and a language model fine-tuned on clinical
+  notes can memorise parts of them, so **the trained weights are kept in a private
+  repository** and are only downloaded by the deployed server with a read-only token.
+  The code, synthetic data and documentation are public.
 
 ---
 
