@@ -48,6 +48,14 @@ MODEL_BASE_URL = os.getenv(
     "https://github.com/kalavalashivaharikowshik/mimic-nlp-explainable-ai/releases/download/model-v1",
 )
 
+# Private model (recommended for MIMIC-trained weights): when MODEL_GITHUB_TOKEN
+# is set, the files are downloaded from a release of a PRIVATE GitHub repository
+# through the GitHub API instead of MODEL_BASE_URL. Use a fine-grained token with
+# read-only "Contents" access to that one repository, and keep it secret.
+MODEL_GITHUB_REPO = os.getenv("MODEL_GITHUB_REPO", "kalavalashivaharikowshik/mimic-nlp-model")
+MODEL_RELEASE_TAG = os.getenv("MODEL_RELEASE_TAG", "model-v1")
+MODEL_GITHUB_TOKEN = os.getenv("MODEL_GITHUB_TOKEN", "").strip()
+
 # "" = use the manifest default (int8). Set to "encoder.onnx" for float32.
 ONNX_ENCODER = os.getenv("ONNX_ENCODER", "")
 

@@ -149,7 +149,9 @@ def test_small_or_missing_files_are_invalid(tmp_path):
 def test_failed_download_leaves_no_broken_file(tmp_path, monkeypatch):
     import backend.downloads as dl
 
-    monkeypatch.setattr(dl, "_fetch", lambda url, path: path.write_text("<html>quota</html>"))
+    monkeypatch.setattr(
+        dl, "_fetch", lambda url, path, headers=None: path.write_text("<html>quota</html>")
+    )
     target = tmp_path / "models" / "encoder.onnx"
     with pytest.raises(RuntimeError, match="invalid"):
         download_file("https://example.org/encoder.onnx", target, min_bytes=1000)
@@ -160,7 +162,7 @@ def test_failed_download_leaves_no_broken_file(tmp_path, monkeypatch):
 def test_download_checks_sha256(tmp_path, monkeypatch):
     import backend.downloads as dl
 
-    monkeypatch.setattr(dl, "_fetch", lambda url, path: path.write_bytes(b"x" * 100))
+    monkeypatch.setattr(dl, "_fetch", lambda url, path, headers=None: path.write_bytes(b"x" * 100))
     good = sha256_of_bytes(b"x" * 100)
     assert download_file("https://example.org/f", tmp_path / "f", sha256=good).stat().st_size == 100
     with pytest.raises(RuntimeError):
@@ -183,7 +185,9 @@ def test_ensure_artifacts_downloads_from_release(tmp_path, monkeypatch, onnx_bun
     monkeypatch.setattr(
         dl,
         "_fetch",
-        lambda url, path: path.write_bytes((source / url.rsplit("/", 1)[1]).read_bytes()),
+        lambda url, path, headers=None: path.write_bytes(
+            (source / url.rsplit("/", 1)[1]).read_bytes()
+        ),
     )
     target = tmp_path / "models"
     manifest = ensure_artifacts(
@@ -226,3 +230,72 @@ def test_state_dict_compat(artifacts):
     broken.pop("classifier.0.weight")
     with pytest.raises(RuntimeError, match="do not match"):
         load_state_dict_compat(HybridModel(text_config=cfg), broken)
+
+
+# ---------- private model release ----------
+def test_private_release_download_uses_token(tmp_path, monkeypatch, onnx_bundle):
+    import backend.artifacts as art
+    import backend.downloads as dl
+
+    source = onnx_bundle[0].model_dir
+    names = [p.name for p in source.iterdir()]
+    seen_headers = []
+
+    monkeypatch.setattr(art.config, "MODEL_GITHUB_TOKEN", "secret-token-123")
+    monkeypatch.setattr(art.config, "MODEL_GITHUB_REPO", "owner/private-model")
+    monkeypatch.setattr(
+        art,
+        "fetch_json",
+        lambda url, headers: {
+            "assets": [{"name": n, "url": f"https://api.github.com/assets/{n}"} for n in names]
+        },
+    )
+
+    def fake_fetch(url, path, headers=None):
+        seen_headers.append(headers)
+        path.write_bytes((source / url.rsplit("/", 1)[1]).read_bytes())
+
+    monkeypatch.setattr(dl, "_fetch", fake_fetch)
+    manifest = ensure_artifacts(tmp_path / "models", base_url="")
+    assert manifest == onnx_bundle[0].manifest
+    assert all(h["Authorization"] == "Bearer secret-token-123" for h in seen_headers)
+    assert all(h["Accept"] == "application/octet-stream" for h in seen_headers)
+
+
+def test_private_release_error_never_leaks_token(tmp_path, monkeypatch):
+    import backend.artifacts as art
+
+    def boom(url, headers):
+        raise OSError("HTTP Error 404")
+
+    monkeypatch.setattr(art.config, "MODEL_GITHUB_TOKEN", "secret-token-123")
+    monkeypatch.setattr(art, "fetch_json", boom)
+    with pytest.raises(RuntimeError) as exc:
+        ensure_artifacts(tmp_path / "models", base_url="")
+    assert "secret-token-123" not in str(exc.value)
+    assert "MODEL_GITHUB_TOKEN" in str(exc.value)
+
+
+def test_token_is_dropped_on_cross_host_redirect():
+    import email.message
+    import urllib.request
+
+    from backend.downloads import _StripAuthOnRedirect
+
+    req = urllib.request.Request(
+        "https://api.github.com/repos/o/r/releases/assets/1", headers={"Authorization": "Bearer t"}
+    )
+    handler = _StripAuthOnRedirect()
+    other = handler.redirect_request(
+        req,
+        None,
+        302,
+        "Found",
+        email.message.Message(),
+        "https://objects.githubusercontent.com/x?sig=1",
+    )
+    same = handler.redirect_request(
+        req, None, 302, "Found", email.message.Message(), "https://api.github.com/other"
+    )
+    assert not other.has_header("Authorization")
+    assert same.has_header("Authorization")
