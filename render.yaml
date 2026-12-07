@@ -16,3 +16,9 @@ services:
         value: "true"
       - key: THRESHOLD
         value: "0.3"
+      # Private model: read-only token for the private model repository.
+      # Set its value in the Render dashboard (never commit it).
+      - key: MODEL_GITHUB_TOKEN
+        sync: false
+      - key: MODEL_GITHUB_REPO
+        value: kalavalashivaharikowshik/mimic-nlp-model
